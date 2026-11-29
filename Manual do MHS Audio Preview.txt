@@ -1,4 +1,4 @@
-Manual do Usuário: MHS Audio Preview v4.0
+Manual do Usuário: MHS Audio Preview v4.1
 
 O MHS Audio Preview fica em segundo plano e deixa você ouvir áudio, vídeo (só o som) e MIDI direto no Explorador de Arquivos do Windows, sem abrir nenhum player: você anda pelos arquivos com as setas e, com o preview ligado, cada arquivo em que você para toca sozinho.
 
@@ -28,8 +28,16 @@ O MHS Audio Preview fica em segundo plano e deixa você ouvir áudio, vídeo (s�
 Se algo der errado (a placa escolhida não abre, o ffmpeg não foi encontrado, um arquivo não decodifica), o programa FALA o aviso pelo leitor de telas, em vez de abrir uma janela que tire o foco do Explorador. Se a placa escolhida não existe mais, ele toca pela saída padrão do Windows e avisa uma vez.
 O ASIO prende a interface de áudio enquanto estiver aberto; por isso o programa fecha a saída sozinho depois de 20 segundos sem tocar, para liberar a placa para outros programas.
 
-4. Quem vem da versão 3.1
+4. Atualização do programa
+O Audio Preview se atualiza por dentro, como o MHS Style Creator. Na janela principal há a caixa "Verificar atualizações ao iniciar" e os botões "Procurar atualizações agora" e "Novidades desta versão".
+- Ao abrir, e depois a cada 12 horas (o programa fica dias em segundo plano), ele procura uma versão nova no GitHub. Só consulta a página da Release; não envia nada seu. Sem versão nova, ou sem internet, fica em silêncio.
+- Se achar uma versão nova com a janela ESCONDIDA na bandeja (o normal), ele NÃO abre janela nenhuma na sua frente, para não tirar o foco do Explorador: avisa por voz e por uma notificação da bandeja, e deixa a janela de atualização para quando você abrir o programa pela bandeja. Com a janela aberta, mostra na hora.
+- A janela "Atualização disponível" mostra as novidades num campo só de leitura (o foco começa nele: leia com as setas e use Tab para chegar aos botões). "Baixar e instalar" baixa o instalador para a pasta Downloads, confere o arquivo (SHA-256), SAI de verdade do programa (o X só esconde a janela), instala a versão nova sozinho, sem as telas do instalador, e abre a nova em primeiro plano. "Abrir página de download" abre a página da Release. "Agora não" fecha a janela.
+- A tela "Novidades da versão" aparece sozinha uma vez, na primeira vez que a janela estiver aberta depois de atualizar; "Novidades desta versão" mostra de novo a qualquer hora.
+- O instalador e o desinstalador (gerados pelo MHS Gerenciador Python) fecham o Audio Preview sozinhos se ele estiver aberto na bandeja.
+
+5. Quem vem da versão 3.1
 Na primeira vez, a placa de som que você tinha escolhido é convertida: se era a saída padrão do Windows, fica no Automático; se não, o programa procura a mesma placa no WASAPI, no DirectSound ou no MME. O volume, a porta MIDI e o "iniciar com o Windows" continuam como estavam.
 
-5. Onde ficam os dados
+6. Onde ficam os dados
 No config.json, ao lado do programa.

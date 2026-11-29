@@ -30,6 +30,12 @@ Baixe o instalador na página de
 [Releases](https://github.com/MHS-Softwares/MHS-Audio-Preview/releases) e execute. Ele já leva o
 FFmpeg e tudo o que o programa precisa.
 
+### Atualização
+
+O programa procura sozinho uma versão nova ao abrir e a cada 12 horas (dá para desligar na janela principal). Com a janela
+escondida na bandeja ele só avisa por voz e por notificação; a janela de atualização baixa o instalador, confere o arquivo,
+sai, instala e abre a versão nova.
+
 ### Rodando pelo código-fonte
 
 Requer Windows, Python 3 e as dependências em `requirements.txt`:

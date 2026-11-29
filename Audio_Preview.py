@@ -5,13 +5,17 @@ import os
 import time
 import json
 import sys
+import threading
 import winreg
 import win32gui
 import win32com.client
 import pythoncom
 import keyboard
 
+import MHS_PrevAtualizar as atualizar
+import MHS_PrevDialogosAtualizar as dlg_atualizar
 import MHS_PrevMidia as midia
+import MHS_PrevNovidades as novidades
 import MHS_PrevPlayer as motor
 import MHS_Speak as speech
 from MHS_PrevMidia import achar_porta_certa  # noqa: F401  (a mesma função de sempre; agora mora no módulo de mídia)
@@ -30,7 +34,8 @@ CONFIG_FILE = os.path.join(DIRETORIO_APP, "config.json")
 REG_STARTUP_PATH = r"Software\Microsoft\Windows\CurrentVersion\Run"
 REG_APP_NAME = "MHSAudioPreview"
 
-APP_VERSION = "4.0"
+APP_VERSION = "4.1"
+INTERVALO_BUSCA_MS = 12 * 60 * 60 * 1000      # o programa fica dias aberto em segundo plano: procura de novo a cada 12 horas
 
 
 VK_SHIFT, VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN = 0x10, 0x11, 0x12, 0x5B, 0x5C
@@ -94,12 +99,17 @@ class MainFrame(wx.Frame):
         self.limite_renomear = 0.0
         self._shell = None  # cache do COM Shell.Application - ver check_explorer_focus
         self._teclado = teclado
+        self.atualizacao_pendente = None      # versão nova achada enquanto a janela estava escondida na bandeja
+        self._versao_avisada = None           # a versão nova de que a pessoa já foi avisada (não avisa de novo a cada busca)
+        self._changelog_pendente = False
 
         self.init_ui()
         self.tray_icon = TrayIcon(self) if bandeja else None
 
         self.Bind(wx.EVT_CLOSE, self.on_close)
         self.Bind(wx.EVT_CHAR_HOOK, self.on_key)
+        self.Bind(wx.EVT_SHOW, self.on_show)
+        self.Bind(wx.EVT_ICONIZE, self.on_iconize)
 
         if teclado:
             keyboard.on_press_key("space", self.on_space_pressed)
@@ -118,6 +128,8 @@ class MainFrame(wx.Frame):
         self.Bind(wx.EVT_TIMER, self.check_explorer_focus, self.timer)
         self.device_timer = wx.Timer(self)
         self.Bind(wx.EVT_TIMER, self.on_device_timer, self.device_timer)
+        self.timer_atualizacao = wx.Timer(self)
+        self.Bind(wx.EVT_TIMER, self.on_timer_atualizacao, self.timer_atualizacao)
         if relogios:
             self.timer.Start(300)
             self.device_timer.Start(3000)
@@ -171,6 +183,20 @@ class MainFrame(wx.Frame):
 
         vbox.Add(self.slider_volume, flag=wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, border=12)
 
+        # atualização do programa (o mesmo esquema do MHS Style Creator)
+        self.chk_atualizacoes = wx.CheckBox(painel, label="Verificar atualizações ao &iniciar")
+        self.chk_atualizacoes.SetValue(bool(self.config.get("verificar_atualizacoes", True)))
+        self.chk_atualizacoes.Bind(wx.EVT_CHECKBOX, self.on_toggle_atualizacoes)
+        vbox.Add(self.chk_atualizacoes, flag=wx.LEFT | wx.RIGHT | wx.TOP, border=12)
+        linha_atualizar = wx.WrapSizer(wx.HORIZONTAL)
+        self.btn_procurar = wx.Button(painel, label="Procurar atualizações a&gora")
+        self.btn_procurar.Bind(wx.EVT_BUTTON, lambda e: self.procurar_atualizacoes_agora())
+        self.btn_novidades = wx.Button(painel, label="No&vidades desta versão")
+        self.btn_novidades.Bind(wx.EVT_BUTTON, lambda e: self.mostrar_novidades_agora())
+        linha_atualizar.Add(self.btn_procurar, 0, wx.ALL, 4)
+        linha_atualizar.Add(self.btn_novidades, 0, wx.ALL, 4)
+        vbox.Add(linha_atualizar, flag=wx.LEFT | wx.RIGHT, border=8)
+
         btn_exit = wx.Button(painel, label="Sair Completamente")
         btn_exit.Bind(wx.EVT_BUTTON, lambda e: self.real_exit())
         vbox.Add(btn_exit, flag=wx.ALL | wx.ALIGN_RIGHT, border=12)
@@ -180,7 +206,8 @@ class MainFrame(wx.Frame):
         self.Center()
 
     def load_config(self):
-        padrao = {"device_name": "", "midi_device_name": "", "volume": 70, "startup": False}
+        padrao = {"device_name": "", "midi_device_name": "", "volume": 70, "startup": False,
+                  "verificar_atualizacoes": True, "changelog_versao_mostrada": ""}
         if os.path.exists(self.config_path):
             try:
                 with open(self.config_path, "r", encoding="utf-8") as f:
@@ -189,6 +216,10 @@ class MainFrame(wx.Frame):
                     for chave, valor in padrao.items():
                         if chave not in data:
                             data[chave] = valor
+                    if not isinstance(data["verificar_atualizacoes"], bool):
+                        data["verificar_atualizacoes"] = True
+                    if not isinstance(data["changelog_versao_mostrada"], str):
+                        data["changelog_versao_mostrada"] = ""
                     return data
             except Exception:
                 pass
@@ -360,6 +391,129 @@ class MainFrame(wx.Frame):
         except Exception as e:
             wx.MessageBox(f"Não foi possível alterar o registro:\n{e}", "Erro", wx.OK | wx.ICON_ERROR)
 
+    # ------------------------------------------------------------ atualização do programa (esquema do MHS Style Creator)
+    def avisar(self, texto, titulo="Atualizações", icone=wx.ICON_INFORMATION):
+        speech.speak(texto)
+        wx.MessageBox(texto, titulo, wx.OK | icone, self)
+
+    def on_show(self, event):
+        if event.IsShown():
+            wx.CallAfter(self.tratar_pendencias)
+        event.Skip()
+
+    def on_iconize(self, event):
+        if not event.IsIconized():
+            wx.CallAfter(self.tratar_pendencias)
+        event.Skip()
+
+    def iniciar_atualizacoes(self):
+        """Chamado só pelo __main__ (nunca pelo __init__: os testes não podem tocar a rede). Marca as novidades como pendentes
+        para a primeira vez que a janela estiver visível, e começa a procurar versão nova: agora e a cada 12 horas."""
+        self._changelog_pendente = self.config.get("changelog_versao_mostrada") != APP_VERSION
+        self.tratar_pendencias()
+        if self.config.get("verificar_atualizacoes", True):
+            self.verificar_atualizacoes_em_segundo_plano()
+            self.timer_atualizacao.Start(INTERVALO_BUSCA_MS)
+
+    def on_timer_atualizacao(self, event):
+        if self.config.get("verificar_atualizacoes", True):
+            self.verificar_atualizacoes_em_segundo_plano()
+
+    def verificar_atualizacoes_em_segundo_plano(self):
+        threading.Thread(target=self._verificar_silenciosa, daemon=True).start()
+
+    def _verificar_silenciosa(self):
+        info = atualizar.verificar_nova_versao(APP_VERSION)
+        if info and info["tem"]:
+            wx.CallAfter(self.avisar_atualizacao_disponivel, info)
+
+    def avisar_atualizacao_disponivel(self, info):
+        """Versão nova achada pela busca automática. Com a janela aberta, mostra a janela de atualização. Escondida na bandeja (o
+        normal para este programa), NÃO rouba o foco do que a pessoa está fazendo: avisa por voz e por notificação da bandeja, e
+        deixa a janela de atualização para quando ela abrir o programa."""
+        if self._versao_avisada == info["versao"]:
+            return
+        self._versao_avisada = info["versao"]
+        if self.IsShown() and not self.IsIconized():
+            self.oferecer(info)
+            return
+        self.atualizacao_pendente = info
+        texto = "Há uma versão nova do MHS Audio Preview, a %s. Abra o programa pela bandeja e use Procurar atualizações agora." % info["versao"]
+        speech.speak(texto, interrupt=False)
+        if self.tray_icon is not None:
+            try:
+                self.tray_icon.ShowBalloon("MHS Audio Preview", "Há uma versão nova: %s. Abra o programa pela bandeja." % info["versao"])
+            except Exception:
+                pass
+
+    def tratar_pendencias(self):
+        """O que ficou esperando a janela aparecer: as novidades da versão nova (uma vez) e a atualização achada em segundo plano."""
+        if not self.IsShown() or self.IsIconized():
+            return
+        if self._changelog_pendente:
+            self._changelog_pendente = False
+            texto = novidades.CHANGELOG_TEXTS.get(APP_VERSION)
+            if texto:
+                self.mostrar_novidades(texto)
+            self.config["changelog_versao_mostrada"] = APP_VERSION
+            self.save_config()
+        info, self.atualizacao_pendente = self.atualizacao_pendente, None
+        if info:
+            self.oferecer(info)
+
+    def mostrar_novidades(self, texto):
+        dlg = dlg_atualizar.ChangelogDialog(self, APP_VERSION, texto)
+        speech.speak("Novidades da versão %s. O texto está no campo; leia com as setas." % APP_VERSION)
+        try:
+            dlg.ShowModal()
+        finally:
+            dlg.Destroy()
+
+    def mostrar_novidades_agora(self):
+        texto = novidades.CHANGELOG_TEXTS.get(APP_VERSION)
+        if texto:
+            self.mostrar_novidades(texto)
+        else:
+            speech.speak("Nenhuma novidade cadastrada para esta versão.")
+
+    def oferecer(self, info):
+        """A janela de atualização: baixa o instalador daqui, sai de verdade e abre o instalador."""
+        dlg_atualizar.oferecer_atualizacao(self, self, "MHS Audio Preview", info["versao"], APP_VERSION, info["url_pagina"],
+                                           info["instalador"], info.get("novidades", ""), fechar=self.fechar_para_atualizar)
+
+    def fechar_para_atualizar(self):
+        """O X deste programa só esconde a janela: para atualizar ele precisa SAIR de verdade (o instalador espera o processo acabar)."""
+        self.real_exit()
+        return True
+
+    def procurar_atualizacoes_agora(self):
+        speech.speak("Procurando atualizações...")
+        threading.Thread(target=self._verificar_manual, daemon=True).start()
+
+    def _verificar_manual(self):
+        info = atualizar.verificar_nova_versao(APP_VERSION)
+        wx.CallAfter(self.resultado_da_busca, info)
+
+    def resultado_da_busca(self, info):
+        if info is None:
+            self.avisar("Não foi possível verificar atualizações agora. Confira sua conexão com a internet.", icone=wx.ICON_WARNING)
+        elif info["tem"]:
+            self._versao_avisada = info["versao"]
+            self.atualizacao_pendente = None
+            self.oferecer(info)
+        else:
+            self.avisar("Você já está com a versão mais recente (%s)." % APP_VERSION)
+
+    def on_toggle_atualizacoes(self, event):
+        ligado = self.chk_atualizacoes.GetValue()
+        self.config["verificar_atualizacoes"] = ligado
+        self.save_config()
+        if ligado:
+            self.timer_atualizacao.Start(INTERVALO_BUSCA_MS)
+        else:
+            self.timer_atualizacao.Stop()
+        speech.speak("Procurar atualizações ao iniciar: %s." % ("ligado" if ligado else "desligado"))
+
     def on_close(self, event):
         if event.CanVeto():
             event.Veto()
@@ -376,6 +530,7 @@ class MainFrame(wx.Frame):
     def real_exit(self):
         self.timer.Stop()
         self.device_timer.Stop()
+        self.timer_atualizacao.Stop()
         self.player.encerrar()
         if self._teclado:
             keyboard.unhook_all()
@@ -483,4 +638,5 @@ if __name__ == '__main__':
         frame = MainFrame()
         if "--minimized" not in sys.argv:
             frame.Show()
+        wx.CallAfter(frame.iniciar_atualizacoes)
         app.MainLoop()
