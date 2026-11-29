@@ -1,0 +1,35 @@
+Manual do Usuário: MHS Audio Preview v4.0
+
+O MHS Audio Preview fica em segundo plano e deixa você ouvir áudio, vídeo (só o som) e MIDI direto no Explorador de Arquivos do Windows, sem abrir nenhum player: você anda pelos arquivos com as setas e, com o preview ligado, cada arquivo em que você para toca sozinho.
+
+1. Como usar no Explorador
+- Barra de Espaço (sozinha): liga ou desliga o preview. Ligado, o arquivo que está com o foco toca e, ao andar com as setas, o arquivo novo passa a tocar. Ctrl+Espaço, Shift+Espaço e Alt+Espaço continuam sendo do Explorador (selecionar etc.).
+- F7 e F8: diminuem e aumentam o volume, de 5 em 5.
+- F2 (renomear): o som para e solta o arquivo na hora, porque o Windows não deixa renomear um arquivo que está tocando. Ao confirmar com Enter ou cancelar com Esc, o preview volta sozinho, já com o nome novo.
+- Tocam em loop, até você parar. Se você vai para um arquivo que não toca, ou para outro programa (Alt+Tab), o som para.
+- Formatos: mp3, wav, ogg, flac, m4a, opus, aac, wma, mp4, mkv, avi, webm, mov, aif, aiff, aifc e MIDI (mid, midi).
+- Os arquivos de módulo (.mod, .xm, .it) NÃO tocam mais: eles eram tocados pelo pygame, que saiu do programa na v4.0, e o ffmpeg que vai junto não os decodifica.
+
+2. A janela principal (tudo vale na hora, não há botão OK)
+- Ativar MHS Audio Preview: liga e desliga o programa todo.
+- Iniciar junto com o Windows (Minimizado).
+- Sistema de som: "Automático" (a saída padrão do Windows, o recomendado; o texto diz qual placa está sendo usada agora) ou MME, DirectSound, ASIO, WASAPI, WDM-KS.
+- Placa de som (saída): as placas daquele sistema. No Automático este campo só mostra a placa e não muda. Uma placa escolhida que não está conectada continua na lista, marcada "(não conectado)", para a sua escolha não se perder.
+- Canais de saída (só no ASIO): em qual par de saídas o som sai (1 e 2, 3 e 4...).
+- Buffer: o tamanho. O padrão é "Longa, 100 milissegundos", porque para pré-ouvir a latência não importa e um buffer maior é mais seguro. No ASIO vale o do driver.
+- Saída MIDI: a porta dos arquivos .mid. O programa reconhece a porta mesmo que o Windows troque o número no fim do nome.
+- FFmpeg: mostra se o ffmpeg.exe foi encontrado. Sem ele nada toca por dentro, só o MIDI.
+- Testar a saída de áudio: toca três toques pela saída que está na tela e o programa fala a latência que o driver informa.
+- Atualizar dispositivos: lê de novo as placas de som e as portas MIDI. O programa também faz isso sozinho, a cada poucos segundos, quando nada está tocando: uma placa ligada depois (o teclado em USB), outra placa que virou a padrão do Windows e portas MIDI novas aparecem sem você fazer nada.
+- Volume do Preview: as setas para cima e para baixo mudam de 5 em 5 (Esquerda e Direita, de 1 em 1). F7 e F8 fazem o mesmo no Explorador.
+- Sair Completamente: encerra o programa. Esc e o X só escondem a janela (o programa continua na bandeja).
+
+3. Avisos
+Se algo der errado (a placa escolhida não abre, o ffmpeg não foi encontrado, um arquivo não decodifica), o programa FALA o aviso pelo leitor de telas, em vez de abrir uma janela que tire o foco do Explorador. Se a placa escolhida não existe mais, ele toca pela saída padrão do Windows e avisa uma vez.
+O ASIO prende a interface de áudio enquanto estiver aberto; por isso o programa fecha a saída sozinho depois de 20 segundos sem tocar, para liberar a placa para outros programas.
+
+4. Quem vem da versão 3.1
+Na primeira vez, a placa de som que você tinha escolhido é convertida: se era a saída padrão do Windows, fica no Automático; se não, o programa procura a mesma placa no WASAPI, no DirectSound ou no MME. O volume, a porta MIDI e o "iniciar com o Windows" continuam como estavam.
+
+5. Onde ficam os dados
+No config.json, ao lado do programa.

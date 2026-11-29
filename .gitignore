@@ -1,0 +1,22 @@
+# Builds compilados (Nuitka) e instaladores - gerados a partir do código-fonte
+Audio_Preview.dist/
+Audio_Preview.build/
+*.exe
+
+# FFmpeg (binários grandes, vão só dentro do instalador)
+*.dll
+
+# Cache do Python
+__pycache__/
+*.pyc
+
+# Configuração pessoal (placa de som, porta MIDI, volume)
+config.json
+
+# Logs e backups gerados em uso
+*.log
+.mhs_backups/
+
+# Configurações do Claude Code / assistente de IA
+.claude/
+CLAUDE.md

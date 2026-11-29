@@ -1,0 +1,17 @@
+{
+  "incluir": [
+    "ffmpeg.exe",
+    "ffplay.exe",
+    "ffprobe.exe"
+  ],
+  "excluir": [
+    "config.json"
+  ],
+  "nome": "MHS audio Preview",
+  "extensoes": [],
+  "fora_da_compilacao": [
+    "numpy",
+    "pygame"
+  ],
+  "mantidas_na_compilacao": []
+}

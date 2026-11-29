@@ -1,0 +1,7 @@
+wxPython
+pywin32
+keyboard
+mido
+python-rtmidi
+sounddevice
+accessible_output2
