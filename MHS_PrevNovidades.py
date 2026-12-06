@@ -4,6 +4,9 @@ novidades é a PRIMEIRA coisa que a pessoa vê depois de atualizar e não pode d
 no instalador. A cada versão nova, acrescente uma entrada em CHANGELOG_TEXTS: curta e direta, pensada para ser OUVIDA."""
 
 CHANGELOG_TEXTS = {
+    "4.1.1": (
+        "- MIDI no ritmo certo: as notas saíam até 16 milissegundos fora do lugar, de um jeito diferente a cada nota, porque o programa esperava cada uma com o relógio grosso do Windows. Agora o programa prepara o arquivo antes de tocar, mede a precisão do relógio do computador na hora e coloca cada nota no instante exato. O loop continua o mesmo relógio, sem emenda, e quando duas notas caem juntas o fim de uma sai antes do começo da outra."
+    ),
     "4.1": (
         "- Atualização por dentro do programa, como no MHS Style Creator: o Audio Preview procura sozinho uma versão nova no GitHub "
         "ao abrir e a cada 12 horas (ele fica em segundo plano por dias). Se houver, e a janela estiver escondida na bandeja, ele "

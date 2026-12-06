@@ -3,14 +3,16 @@
 (MHS_PrevSaida, o mesmo desenho do MHS Style Creator) toca pela placa escolhida. MIDI: mido/rtmidi. Tudo em loop (é um
 preview).
 
+O relógio do MIDI (agenda pronta antes de tocar, espera precisa, loop sem emenda) está em MHS_PrevAgenda.
+
 Sem tela e sem print: os erros vão para a função 'ao_errar', que a janela liga à fala. Sem o sounddevice,
 'ERRO_BIBLIOTECAS' diz o motivo e AudioPlayer() não cria."""
 import os
 import subprocess
 import sys
 import threading
-import time
 
+import MHS_PrevAgenda as agenda_midi
 import MHS_PrevMidia as midia
 import MHS_PrevSaida as saida
 
@@ -224,23 +226,18 @@ class AudioPlayer(object):
                 return
             nome = midia.achar_porta_certa(self.midi_device_name, self.dispositivos_midi()) if self.midi_device_name else None
             mid = mido.MidiFile(caminho)
+            # A agenda sai pronta ANTES de abrir a porta: juntar e ordenar as faixas de um MIDI grande leva dezenas de ms, e feito
+            # com a música tocando atrasava e amontoava as primeiras notas (ver MHS_PrevAgenda).
+            agenda, duracao = agenda_midi.preparar_agenda(mid)
             porta = self._abrir_porta_midi(nome, meu_token, parar)
             if porta is None:
                 return
             self.midi_port = porta
-            while self.play_token == meu_token and not parar.is_set():
-                inicio = time.perf_counter()
-                acumulado = 0.0
-                for msg in mid:
-                    acumulado += msg.time
-                    espera = acumulado - (time.perf_counter() - inicio)
-                    if espera > 0 and parar.wait(espera):
-                        break                       # pedido de parar: acorda na hora, mesmo no meio de um silêncio
-                    if self.play_token != meu_token or parar.is_set():
-                        break
-                    if msg.is_meta:
-                        continue
-                    porta.send(msg)
+            desfazer_relogio = agenda_midi.ajustar_thread_para_tempo_real()
+            try:
+                agenda_midi.Agenda(agenda, duracao, porta.send, parar, lambda: self.play_token == meu_token).tocar()
+            finally:
+                desfazer_relogio()
         except Exception as e:
             if self.play_token == meu_token:
                 self._erro("Erro ao tocar o MIDI: %s" % e)

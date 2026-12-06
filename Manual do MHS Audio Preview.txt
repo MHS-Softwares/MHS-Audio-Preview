@@ -18,6 +18,7 @@ O MHS Audio Preview fica em segundo plano e deixa você ouvir áudio, vídeo (s�
 - Canais de saída (só no ASIO): em qual par de saídas o som sai (1 e 2, 3 e 4...).
 - Buffer: o tamanho. O padrão é "Longa, 100 milissegundos", porque para pré-ouvir a latência não importa e um buffer maior é mais seguro. No ASIO vale o do driver.
 - Saída MIDI: a porta dos arquivos .mid. O programa reconhece a porta mesmo que o Windows troque o número no fim do nome.
+- Precisão do MIDI: o programa prepara o arquivo antes de tocar e mede a precisão do relógio do computador na hora, para cada nota cair no instante exato, sem sair do ritmo, e o loop recomeça sem emenda.
 - FFmpeg: mostra se o ffmpeg.exe foi encontrado. Sem ele nada toca por dentro, só o MIDI.
 - Testar a saída de áudio: toca três toques pela saída que está na tela e o programa fala a latência que o driver informa.
 - Atualizar dispositivos: lê de novo as placas de som e as portas MIDI. O programa também faz isso sozinho, a cada poucos segundos, quando nada está tocando: uma placa ligada depois (o teclado em USB), outra placa que virou a padrão do Windows e portas MIDI novas aparecem sem você fazer nada.

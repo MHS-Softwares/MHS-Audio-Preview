@@ -34,7 +34,7 @@ CONFIG_FILE = os.path.join(DIRETORIO_APP, "config.json")
 REG_STARTUP_PATH = r"Software\Microsoft\Windows\CurrentVersion\Run"
 REG_APP_NAME = "MHSAudioPreview"
 
-APP_VERSION = "4.1"
+APP_VERSION = "4.1.1"
 INTERVALO_BUSCA_MS = 12 * 60 * 60 * 1000      # o programa fica dias aberto em segundo plano: procura de novo a cada 12 horas
 
 
