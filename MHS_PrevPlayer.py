@@ -14,6 +14,7 @@ import threading
 
 import MHS_PrevAgenda as agenda_midi
 import MHS_PrevMidia as midia
+import MHS_PrevPreparo as preparo_midi
 import MHS_PrevSaida as saida
 
 ERRO_BIBLIOTECAS = saida.ERRO_BIBLIOTECA
@@ -229,13 +230,22 @@ class AudioPlayer(object):
             # A agenda sai pronta ANTES de abrir a porta: juntar e ordenar as faixas de um MIDI grande leva dezenas de ms, e feito
             # com a música tocando atrasava e amontoava as primeiras notas (ver MHS_PrevAgenda).
             agenda, duracao = agenda_midi.preparar_agenda(mid)
+            preparo, primeira_volta, demais_voltas = preparo_midi.dividir(agenda)
             porta = self._abrir_porta_midi(nome, meu_token, parar)
             if porta is None:
                 return
             self.midi_port = porta
+            # O teclado precisa de tempo para reiniciar e alocar efeitos: o reset, os efeitos e o Drum Setup do começo do arquivo
+            # saem com fôlego ANTES de o relógio da música começar (como no MHS MIDI Sequencer); ver MHS_PrevPreparo.
+            terminou = preparo_midi.preparar(porta.send, lambda tipo, **campos: mido.Message(tipo, **campos),
+                                             lambda s: parar.wait(s) or self.play_token != meu_token, preparo,
+                                             getattr(porta, "name", nome))
+            if not terminou:
+                return
             desfazer_relogio = agenda_midi.ajustar_thread_para_tempo_real()
             try:
-                agenda_midi.Agenda(agenda, duracao, porta.send, parar, lambda: self.play_token == meu_token).tocar()
+                agenda_midi.Agenda(demais_voltas, duracao, porta.send, parar, lambda: self.play_token == meu_token,
+                                   primeira_volta=primeira_volta).tocar()
             finally:
                 desfazer_relogio()
         except Exception as e:

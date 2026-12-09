@@ -99,8 +99,9 @@ class Agenda(object):
     (o mesmo tipo do 'parar'); 'relogio' e 'dormir' existem para os testes."""
 
     def __init__(self, agenda, duracao, enviar, parar, continua=None, relogio=time.perf_counter, dormir=time.sleep,
-                 nova_espera=threading.Event):
+                 nova_espera=threading.Event, primeira_volta=None):
         self.agenda = agenda
+        self.primeira_volta = agenda if primeira_volta is None else primeira_volta       # a 1ª volta pode ter menos (o preparo já foi mandado)
         self.duracao = max(duracao, VOLTA_MINIMA)
         self.enviar = enviar
         self.parar = parar
@@ -141,7 +142,7 @@ class Agenda(object):
         self.calibrar()
         inicio = self.relogio() + ATRASO_INICIAL
         while self._ativa():
-            for t, msg in self.agenda:
+            for t, msg in (self.primeira_volta if self.voltas == 0 else self.agenda):
                 if not self.esperar_ate(inicio + t):
                     return
                 self.enviar(msg)

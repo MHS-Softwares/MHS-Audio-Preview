@@ -4,6 +4,11 @@ novidades é a PRIMEIRA coisa que a pessoa vê depois de atualizar e não pode d
 no instalador. A cada versão nova, acrescente uma entrada em CHANGELOG_TEXTS: curta e direta, pensada para ser OUVIDA."""
 
 CHANGELOG_TEXTS = {
+    "4.2": (
+        "- MIDI com os sysex e o Drum Setup respeitados, como no MHS MIDI Sequencer: antes de a música começar, o programa solta as notas, manda o GM On e o XG System On, espera o teclado reiniciar e manda os efeitos (Reverb, Chorus, Variation e Inserção), o Drum Setup, os bancos e os timbres do começo do arquivo, um de cada vez, com fôlego entre eles. Antes tudo chegava colado no instante zero e o teclado descartava parte. Por isso a música pode levar até cerca de um segundo para soar.\n"
+        "- O reset do arquivo (XG System On e GM On) não toca de novo no meio da música nem a cada volta do loop, e os sysex do começo não são reenviados nas voltas seguintes. No Microsoft GS Wavetable Synth o reset do Yamaha não é enviado.\n"
+        "- Inclui o ajuste do relógio da versão 4.1.1: as notas do MIDI caem no instante exato, sem sair do ritmo."
+    ),
     "4.1.1": (
         "- MIDI no ritmo certo: as notas saíam até 16 milissegundos fora do lugar, de um jeito diferente a cada nota, porque o programa esperava cada uma com o relógio grosso do Windows. Agora o programa prepara o arquivo antes de tocar, mede a precisão do relógio do computador na hora e coloca cada nota no instante exato. O loop continua o mesmo relógio, sem emenda, e quando duas notas caem juntas o fim de uma sai antes do começo da outra."
     ),
